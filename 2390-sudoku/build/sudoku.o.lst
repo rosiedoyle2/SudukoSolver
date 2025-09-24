@@ -1,0 +1,234 @@
+   1              	# 0 "./src/sudoku.s"
+   2              	# 1 "C:\\Users\\User\\Documents\\Hilary Term\\CSU11022 - Introduction to Computing II\\2390-sudoku/
+   0              	
+   0              	
+   0              	
+   1              	  .syntax unified
+   2              	  .cpu cortex-m3
+   3              	  .fpu softvfp
+   4              	  .thumb
+   5              	  
+   6              	  .global  countInRow
+   7              	  .global  countInCol
+   8              	  .global  countIn3x3
+   9              	  .global  nextInCell
+  10              	  .global  solveSudoku
+  11              	
+  12              	
+  13              	@ countInRow subroutine
+  14              	@ Count the number of occurrences of a specified value in one row of a Sudoku
+  15              	@   grid.
+  16              	@
+  17              	@ Parameters:
+  18              	@   R0: start address of 2D array representing the Sudoku grid
+  19              	@   R1: row number
+  20              	@   R2: value to count
+  21              	@ Return:
+  22              	@   R0: number of occurrences of value in specified row
+  23              	countInRow:
+  24 0000 2DE9F05F 	  PUSH    {R4-R12, LR}
+  25              	
+  26 0004 9046     	  MOV  R8, R2
+  27 0006 4FF00006 	  MOV  R6, #0                  @ inRow = 0;
+  28 000a 4FF00904 	  MOV  R4, #9
+  29 000e 01FB04F7 	  MUL  R7, R1, R4              @ location = row*9;
+  30 0012 4FF00003 	  MOV  R3, #0                  @ count = 0;
+  31              	
+  32              	.LwhileInRow:
+  33 0016 A342     	  CMP  R3, R4                  @ while(count<9)
+  34 0018 09DA     	  BGE  .LendWhInRow            @ {
+  35 001a C55D     	  LDRB  R5, [R0, R7]
+  36              	
+  37 001c A845     	  CMP  R8, R5                  @    if(value == address[start+location])
+  38 001e 01D1     	  BNE  .LendIfInRow            @    {
+  39 0020 06F10106 	  ADD  R6, R6, #1              @       inRow++;
+  40              	.LendIfInRow:                  @    }
+  41              	
+  42 0024 07F10107 	  ADD  R7, R7, #1              @    location++;
+  43 0028 03F10103 	  ADD  R3, R3, #1              @    count++;
+  44 002c F3E7     	  B    .LwhileInRow            @ }
+  45              	.LendWhInRow:
+  46 002e 3046     	  MOV  R0, R6                  @ finalCount = inRow;
+  47              	
+  48 0030 BDE8F09F 	  POP     {R4-R12, PC}
+  49              	
+  50              	
+  51              	
+  52              	@ countInCol subroutine
+  53              	@ Count the number of occurrences of a specified value in one column of a Sudoku
+  54              	@   grid.
+  55              	@
+  56              	@ Parameters:
+  57              	@   R0: start address of 2D array representing the Sudoku grid
+  58              	@   R1: column number
+  59              	@   R2: value to count
+  60              	@ Return:
+  61              	@   R0: number of occurrences of value in specified column
+  62              	countInCol:
+  63 0034 2DE9F05F 	  PUSH    {R4-R12, LR}
+  64              	
+  65 0038 8846     	  MOV   R8, R1
+  66 003a 4FF00007 	  MOV   R7, #0                  @ inColumn = 0;
+  67 003e 08F14805 	  ADD   R5, R8, #72             @ lastAdrInCol = column+72;
+  68              	.LwhileInCol:                   @ while (location<lastAdrInCol)
+  69 0042 A845     	  CMP   R8, R5                  @ {
+  70 0044 08DC     	  BGT   .LendwhInCol
+  71 0046 10F80860 	  LDRB   R6, [R0, R8]
+  72              	
+  73 004a B242     	  CMP   R2, R6                  @    if(value==address[start + location])
+  74 004c 01D1     	  BNE   .LendIfInCol            @    {
+  75 004e 07F10107 	  ADD   R7, R7, #1              @       inColumn++;
+  76              	.LendIfInCol:                   @    }
+  77              	  
+  78              	  @ADD  R3, R3, #1               
+  79 0052 08F10908 	  ADD  R8, R8, #9               @    location = location + 9;
+  80 0056 F4E7     	  B     .LwhileInCol            @ }
+  81              	.LendwhInCol:
+  82              	
+  83 0058 3846     	  MOV  R0, R7                   @ finalCount = inColumn;
+  84              	  
+  85 005a BDE8F09F 	  POP     {R4-R12, PC}
+  86              	
+  87              	
+  88              	
+  89              	@ countIn3x3 subroutine
+  90              	@ Count the number of occurrences of a specified value in one 3x3 subgrid
+  91              	@   of a Sudoku grid.
+  92              	@
+  93              	@ Parameters:
+  94              	@   R0: start address of 2D array representing the Sudoku grid
+  95              	@   R1: row number of any row in the 3x3 subgrid
+  96              	@   R2: column number of any column in the 3x3 subgrid
+  97              	@   R3: value to count
+  98              	@ Return:
+  99              	@   R0: number of occurrences of value in specified 3x3 subgrid
+ 100              	countIn3x3:
+ 101 005e 2DE9F05F 	  PUSH    {R4-R12, LR}
+ 102              	  
+ 103 0062 4FF00309 	  MOV  R9, #3
+ 104 0066 B1FBF9FA 	  udiv R10, R1, R9
+ 105 006a 0AFB09FA 	  MUL  R10, R10, R9          @ row = (row/3 -remainder)*3
+ 106 006e B2FBF9FB 	  udiv R11, R2, R9
+ 107 0072 0BFB09FB 	  MUL  R11, R11, R9          @ column = (column/3 -remainder)*3
+ 108 0076 4FF00009 	  MOV  R9, #0                @ inSquare = 0;              
+ 109 007a 4FF00905 	  MOV  R5, #9
+ 110 007e 0AFB05FA 	  MUL  R10, R10, R5
+ 111 0082 DA44     	  ADD  R10, R10, R11          @ location = ((row*9)+column);
+ 112              	
+ 113 0084 0AF11405 	  ADD  R5, R10, #20           @ endOfSquare = location + 20;
+ 114              	
+ 115              	.LwhileInSqu1:                @ while (location<=endOfSquare)
+ 116 0088 AA45     	  CMP  R10, R5                @ {
+ 117 008a 11DA     	  BGE  .LendWhInSqu1
+ 118              	
+ 119 008c 4FF00006 	  MOV  R6, #0                @    count = 0;
+ 120              	.LwhileInSqu2:               @    while (count<3)
+ 121 0090 032E     	  CMP  R6, #3                @    {
+ 122 0092 0ADA     	  BGE  .LendWhInSqu2
+ 123 0094 10F80A80 	  LDRB  R8, [R0, R10]
+ 124              	
+ 125 0098 4345     	  CMP  R3, R8                @       if(value = address[start+location])
+ 126 009a 01D1     	  BNE .LendIfInSqu           @       {
+ 127 009c 09F10109 	  ADD  R9, R9, #1            @          inSquare++;
+ 128              	.LendIfInSqu:                @       }
+ 129              	
+ 130 00a0 06F10106 	  ADD  R6, R6, #1            @       count++;
+ 131 00a4 0AF1010A 	  ADD  R10, R10, #1          @       location++;
+ 132 00a8 F2E7     	  B .LwhileInSqu2            @    }
+ 133              	.LendWhInSqu2:   
+ 134 00aa 0AF1060A 	  ADD  R10, R10, #6            @    location = location + 6;
+ 135 00ae EBE7     	  B    .LwhileInSqu1         @ }
+ 136              	.LendWhInSqu1: 
+ 137              	
+ 138 00b0 4846     	  MOV  R0, R9                @ finalCount = inSquare;
+ 139 00b2 BDE8F09F 	  POP     {R4-R12, PC}
+ 140              	
+ 141              	
+ 142              	
+ 143              	@ nextInCell subroutine
+ 144              	@ Find the next higher valid value that can be placed in a specified cell in a
+ 145              	@   Sudoku grid.
+ 146              	@
+ 147              	@ Parameters:
+ 148              	@   R0: start address of 2D array representing the Sudoku grid
+ 149              	@   R1: row number of cell
+ 150              	@   R2: column number of cell
+ 151              	@ Return:
+ 152              	@   R0: next higher value or 0 if there is no valid higher value
+ 153              	nextInCell:
+ 154 00b6 2DE9F05F 	  PUSH    {R4-R12, LR}
+ 155              	  
+ 156 00ba 8846     	  MOV  R8, R1
+ 157 00bc 9146     	  MOV  R9, R2
+ 158 00be 0746     	  MOV  R7, R0
+ 159 00c0 4FF00904 	  MOV  R4, #9
+ 160 00c4 01FB04F5 	  MUL  R5, R1, R4
+ 161 00c8 1544     	  ADD  R5, R5, R2          @location = (row*9)+location;
+ 162              	  
+ 163 00ca 4FF00106 	  MOV  R6, #1              @ value = 1;
+ 164              	.LnextNumber:
+ 165 00ce A642     	  CMP  R6, R4              @ while (value<=9)
+ 166 00d0 1BDC     	  BGT  .LendNextNumber     @ {
+ 167              	
+ 168 00d2 3846     	  MOV  R0, R7
+ 169 00d4 3246     	  MOV  R2, R6              
+ 170 00d6 FFF7FEFF 	  BL   countInRow          @    inRow = countInRow(value);
+ 171 00da 4A46     	  MOV  R2, R9
+ 172 00dc 0028     	  CMP  R0, #0              @    if(inRow != 0)
+ 173 00de 11DC     	  BGT  .LifNotEqual        @      {loopWhile;}
+ 174 00e0 3846     	  MOV  R0, R7                
+ 175              	
+ 176 00e2 1146     	  MOV  R1, R2
+ 177 00e4 3246     	  MOV  R2, R6
+ 178 00e6 FFF7FEFF 	  BL   countInCol          @    inCol = countInCol(value);
+ 179 00ea 4146     	  MOV  R1, R8
+ 180 00ec 4A46     	  MOV  R2, R9
+ 181 00ee 0028     	  CMP  R0, #0              @    if(inCol != 0)
+ 182 00f0 08DC     	  BGT  .LifNotEqual        @      {loopWhile;}
+ 183 00f2 3846     	  MOV  R0, R7
+ 184              	
+ 185 00f4 3346     	  MOV  R3, R6
+ 186 00f6 FFF7FEFF 	  BL   countIn3x3          @    in3x3 = countIn3x3(value);
+ 187 00fa 0028     	  CMP  R0, #0              @    if(in3x3 != 0)
+ 188 00fc 02DC     	  BGT  .LifNotEqual        @      {loopWhile;}
+ 189 00fe 3846     	  MOV  R0, R7
+ 190              	  
+ 191 0100 3046     	  MOV  R0, R6
+ 192 0102 02E0     	  B    .LendNextNumber
+ 193              	.LifNotEqual:
+ 194 0104 06F10106 	  ADD  R6, R6, #1          @    value++;
+ 195 0108 E1E7     	  B    .LnextNumber        @ }
+ 196              	.LendNextNumber:
+ 197              	 
+ 198 010a BDE8F09F 	  POP     {R4-R12, PC}
+ 199              	
+ 200              	
+ 201              	
+ 202              	@ solveSudoku subroutine
+ 203              	@ Solve a Sudoku puzzle.
+ 204              	@
+ 205              	@ Parameters:
+ 206              	@   R0: start address of 2D array representing the Sudoku grid
+ 207              	@   R1: row number of next cell to modify
+ 208              	@   R2: column number of next cell to modify
+ 209              	@ Return:
+ 210              	@   R0: 1 if a solution was found, zero otherwise
+ 211              	solveSudoku:
+ 212 010e 00B5     	  PUSH    {LR}
+ 213              	
+ 214              	  @
+ 215              	  @ Your subroutine implementation goes here
+ 216              	  @
+ 217              	
+ 218 0110 00BD     	  POP     {PC}
+ 219              	
+ 220              	  .end...
+DEFINED SYMBOLS
+      ./src/sudoku.s:23     .text:0000000000000000 countInRow
+      ./src/sudoku.s:62     .text:0000000000000034 countInCol
+      ./src/sudoku.s:100    .text:000000000000005e countIn3x3
+      ./src/sudoku.s:153    .text:00000000000000b6 nextInCell
+      ./src/sudoku.s:211    .text:000000000000010e solveSudoku
+      ./src/sudoku.s:24     .text:0000000000000000 $t
+
+NO UNDEFINED SYMBOLS
